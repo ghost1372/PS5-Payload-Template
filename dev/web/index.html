@@ -61,6 +61,36 @@ h1 { margin: 0; font-size: 1.875rem; letter-spacing: -.04em; }
 }
 .value { font-family: "SFMono-Regular", Consolas, monospace; font-size: 1.25rem; font-weight: 600; }
 footer { margin: 1.0625rem 0.3125rem 0; color: #747c91; font-size: 0.9375rem; text-align: center; }
+.shortcut { margin-top: 1rem; text-align: center; }
+.shortcut-desc { margin: 0.625rem 0 0; color: var(--muted); font-size: 0.9375rem; }
+.btn {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--cyan);
+  border-radius: 0.9375rem;
+  background: var(--cyan);
+  color: var(--bg);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn.installed { border-color: rgba(114, 237, 176, .45); background: rgba(114, 237, 176, .16); color: #72edb0; }
+.btn:disabled { opacity: .6; cursor: default; }
+.link {
+  margin-top: 0.5rem;
+  padding: 0.25rem;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.9375rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.link:hover { color: #ff6b6b; }
+.status { min-height: 1.4em; margin: 0.625rem 0 0; font-size: 0.9375rem; text-align: center; }
+.status.error { color: #ff6b6b; }
 </style>
 </head>
 <body>
@@ -73,23 +103,98 @@ footer { margin: 1.0625rem 0.3125rem 0; color: #747c91; font-size: 0.9375rem; te
         <span class="label">Access</span>
         <span class="value" id="addr">...</span>
       </div>
+      <div class="divider"></div>
+      <div class="shortcut">
+        <button class="btn" id="shortcutBtn" type="button">Add to Media Tab</button>
+        <p class="shortcut-desc" id="shortcutDesc">Open this page directly from the PS5 home screen</p>
+        <button class="link" id="shortcutRemove" type="button" hidden>Remove shortcut</button>
+        <p class="status" id="status" role="status"></p>
+      </div>
     </section>
     <footer id="footer"></footer>
   </main>
 <script>
-fetch('/api/info')
-  .then(function (r) { return r.json(); })
-  .then(function (d) {
-    document.getElementById('addr').textContent = d.ip + ':' + d.port;
-    document.getElementById('ver').textContent = d.version;
-    document.getElementById('name').textContent = d.name;
-    document.getElementById('tagline').textContent = d.tagline;
-    document.getElementById('footer').textContent = d.footer;
-    document.title = d.name;
-  })
-  .catch(function () {
-    document.getElementById('addr').textContent = location.host;
-  });
+(function () {
+  var csrfName = '';
+  var busy = false;
+  var btn = document.getElementById('shortcutBtn');
+  var remove = document.getElementById('shortcutRemove');
+  var desc = document.getElementById('shortcutDesc');
+  var status = document.getElementById('status');
+
+  function setStatus(text, isError) {
+    status.textContent = text;
+    status.className = isError ? 'status error' : 'status';
+  }
+
+  function setInstalled(installed) {
+    btn.className = installed ? 'btn installed' : 'btn';
+    btn.textContent = installed ? 'Shortcut in Media Tab' : 'Add to Media Tab';
+    desc.textContent = installed
+      ? 'Tile active on the PS5 home screen (Media tab)'
+      : 'Open this page directly from the PS5 home screen';
+    remove.hidden = !installed;
+  }
+
+  function setBusy(value) {
+    busy = value;
+    btn.disabled = value;
+    remove.disabled = value;
+  }
+
+  function post(url, installedAfter, doneText) {
+    var headers = {};
+
+    if (busy) { return; }
+    setBusy(true);
+    setStatus('', false);
+    headers[csrfName] = '1';
+    fetch(url, { method: 'POST', headers: headers })
+      .then(function (r) {
+        return r.json().then(function (body) {
+          if (!r.ok) { throw new Error(body.error || 'Request failed'); }
+        });
+      })
+      .then(function () {
+        setInstalled(installedAfter);
+        setStatus(doneText, false);
+      })
+      .catch(function (e) { setStatus(e.message, true); })
+      .then(function () { setBusy(false); });
+  }
+
+  function refreshShortcut() {
+    fetch('/api/shortcut/status', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { setInstalled(!!d.installed); })
+      .catch(function () {});
+  }
+
+  btn.onclick = function () {
+    if (!btn.classList.contains('installed')) {
+      post('/api/shortcut/install', true, 'Shortcut added to the Media tab');
+    }
+  };
+  remove.onclick = function () {
+    post('/api/shortcut/remove', false, 'Shortcut removed');
+  };
+
+  fetch('/api/info')
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      csrfName = d.csrf;
+      document.getElementById('addr').textContent = d.ip + ':' + d.port;
+      document.getElementById('ver').textContent = d.version;
+      document.getElementById('name').textContent = d.name;
+      document.getElementById('tagline').textContent = d.tagline;
+      document.getElementById('footer').textContent = d.footer;
+      document.title = d.name;
+      refreshShortcut();
+    })
+    .catch(function () {
+      document.getElementById('addr').textContent = location.host;
+    });
+})();
 </script>
 </body>
 </html>

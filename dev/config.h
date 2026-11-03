@@ -43,8 +43,21 @@
 /* Anti-CSRF header: a POST must carry "<name>: 1" or handlers can reject it
  * (see server_request_t.has_custom_header). Matched case-insensitively.
  * Browsers cannot add a custom header cross-origin without a preflight, which
- * the server never answers, so this blocks drive-by requests from other pages. */
+ * the server never answers, so this blocks drive-by requests from other pages.
+ * The page reads the name from /api/info, so changing it here is enough. */
 #define APP_CSRF_HEADER  "X-MyPayload"
+
+/* Home-screen shortcut (Media tab tile that opens the web UI). The title ID
+ * must be exactly 9 characters (4 letters + 5 digits) and unique on the
+ * console. The tile is named APP_NAME and uses resources/app_icon.png when
+ * that file exists (PNG, ideally 512x512). */
+#define APP_SHORTCUT_TITLE_ID  "PAYL00001"
+
+/* Holds the PID of the running instance, so a second launch (for example from
+ * Payload Manager) opens the UI instead of starting another server. */
+#ifndef APP_PID_PATH
+#define APP_PID_PATH "/data/mypayload.pid"
+#endif
 
 /* Console database (app.db). Only defined for a quick start: the template
  * itself never opens it. Needs SQLite: add sqlite/sqlite3.c and

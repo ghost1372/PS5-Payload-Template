@@ -16,9 +16,13 @@ ELF := $(APP_NAME)-$(PAYLOAD_VERSION).elf
 SQLITE_SRC := $(wildcard sqlite/sqlite3.c)
 SQLITE_HDR := $(wildcard sqlite/sqlite3.h)
 
-SOURCES := main.c server.c $(SQLITE_SRC)
-HEADERS := config.h server.h $(SQLITE_HDR)
-ASSETS  := web/index.html
+# The shortcut icon is optional: drop a PNG at resources/app_icon.png to use it
+# for the Media tab tile. Without it the tile is installed without an icon.
+ICON_SRC := $(wildcard resources/app_icon.png)
+
+SOURCES := main.c server.c notify.c instance.c shortcut.c $(SQLITE_SRC)
+HEADERS := config.h server.h notify.h instance.h shortcut.h $(SQLITE_HDR)
+ASSETS  := web/index.html $(ICON_SRC)
 
 CPPFLAGS := -DAPP_NAME=\"$(APP_NAME)\" \
             -DPAYLOAD_VERSION=\"$(PAYLOAD_VERSION)\"
@@ -29,8 +33,13 @@ CPPFLAGS += -DAPP_HAS_SQLITE=1 \
 else
 $(info note: sqlite/sqlite3.c not found, building without SQLite)
 endif
+ifneq ($(ICON_SRC),)
+CPPFLAGS += -DAPP_HAS_ICON=1
+else
+$(info note: resources/app_icon.png not found, shortcut will have no icon)
+endif
 CFLAGS := -Wall -Werror -Os
-LDLIBS := -lkernel_sys -lSceUserService -lSceSystemService
+LDLIBS := -lkernel_sys -lSceUserService -lSceSystemService -lSceAppInstUtil
 
 .PHONY: all clean test debug
 
