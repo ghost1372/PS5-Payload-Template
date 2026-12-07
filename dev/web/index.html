@@ -89,6 +89,22 @@ footer { margin: 1.0625rem 0.3125rem 0; color: #747c91; font-size: 0.9375rem; te
   cursor: pointer;
 }
 .link:hover { color: #ff6b6b; }
+.settings { margin-top: 1.5rem; text-align: center; }
+.port-row { display: flex; gap: 0.5rem; margin-top: 0.625rem; }
+.port-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.9375rem;
+  background: rgba(5, 8, 15, .38);
+  color: var(--text);
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 1rem;
+  text-align: center;
+}
+.port-input:focus { outline: none; border-color: var(--cyan); }
+.btn.small { width: auto; padding: 0.625rem 1.125rem; }
 .status { min-height: 1.4em; margin: 0.625rem 0 0; font-size: 0.9375rem; text-align: center; }
 .status.error { color: #ff6b6b; }
 </style>
@@ -109,6 +125,15 @@ footer { margin: 1.0625rem 0.3125rem 0; color: #747c91; font-size: 0.9375rem; te
         <p class="shortcut-desc" id="shortcutDesc">Open this page directly from the PS5 home screen</p>
         <button class="link" id="shortcutRemove" type="button" hidden>Remove shortcut</button>
         <p class="status" id="status" role="status"></p>
+      </div>
+      <div class="divider"></div>
+      <div class="settings">
+        <span class="label">Server Settings</span>
+        <div class="port-row">
+          <input class="port-input" id="portInput" type="number" min="1024" max="65535" value="7788" aria-label="Server port">
+          <button class="btn small" id="portBtn" type="button">Change</button>
+        </div>
+        <p class="status" id="portMsg" role="status"></p>
       </div>
     </section>
     <footer id="footer"></footer>
@@ -170,6 +195,61 @@ footer { margin: 1.0625rem 0.3125rem 0; color: #747c91; font-size: 0.9375rem; te
       .catch(function () {});
   }
 
+  var portInput = document.getElementById('portInput');
+  var portBtn = document.getElementById('portBtn');
+  var portMsg = document.getElementById('portMsg');
+
+  function setPortMsg(text, isError) {
+    portMsg.textContent = text;
+    portMsg.className = isError ? 'status error' : 'status';
+  }
+
+  // Moves the server to another port; the Media tab tile is updated by the
+  // payload, and this page follows to the new address.
+  function changePort() {
+    var port = parseInt(portInput.value, 10);
+    var headers = {};
+
+    if (busy) { return; }
+    if (isNaN(port) || port < 1024 || port > 65535) {
+      setPortMsg('Port must be between 1024 and 65535', true);
+      return;
+    }
+    setBusy(true);
+    portBtn.disabled = true;
+    setPortMsg('Updating port...', false);
+    headers[csrfName] = '1';
+    fetch('/api/config/port?port=' + encodeURIComponent(port), { method: 'POST', headers: headers })
+      .then(function (r) {
+        return r.json().then(function (body) {
+          if (!r.ok) { throw new Error(body.error || 'Request failed'); }
+          return body;
+        });
+      })
+      .then(function (body) {
+        if (body.changed) {
+          setPortMsg('Switching to port ' + port + '...', false);
+          setTimeout(function () {
+            location.href = location.protocol + '//' + location.hostname + ':' + port + '/';
+          }, 700);
+          return;
+        }
+        setPortMsg('Saved (port ' + port + ')', false);
+        setBusy(false);
+        portBtn.disabled = false;
+      })
+      .catch(function (e) {
+        setPortMsg(e.message, true);
+        setBusy(false);
+        portBtn.disabled = false;
+      });
+  }
+
+  portBtn.onclick = changePort;
+  portInput.onkeydown = function (e) {
+    if (e.key === 'Enter') { changePort(); }
+  };
+
   btn.onclick = function () {
     if (!btn.classList.contains('installed')) {
       post('/api/shortcut/install', true, 'Shortcut added to the Media tab');
@@ -184,6 +264,7 @@ footer { margin: 1.0625rem 0.3125rem 0; color: #747c91; font-size: 0.9375rem; te
     .then(function (d) {
       csrfName = d.csrf;
       document.getElementById('addr').textContent = d.ip + ':' + d.port;
+      portInput.value = d.port;
       document.getElementById('ver').textContent = d.version;
       document.getElementById('name').textContent = d.name;
       document.getElementById('tagline').textContent = d.tagline;

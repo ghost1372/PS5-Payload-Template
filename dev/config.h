@@ -26,7 +26,7 @@
 #define APP_TAGLINE      "A PS5 payload with a web UI"
 #define APP_FOOTER_TEXT  "Developed by Your Name"
 
-/* Web server */
+/* Web server: default port (can be changed from the web UI) */
 #ifndef APP_PORT
 #define APP_PORT 7788
 #endif
@@ -53,10 +53,19 @@
  * that file exists (PNG, ideally 512x512). */
 #define APP_SHORTCUT_TITLE_ID  "PAYL00001"
 
-/* Holds the PID of the running instance, so a second launch (for example from
- * Payload Manager) opens the UI instead of starting another server. */
-#ifndef APP_PID_PATH
-#define APP_PID_PATH "/data/mypayload.pid"
+/* Port chosen from the web UI (Server Settings). It survives reboots; when the
+ * file is missing or invalid, APP_PORT is used. */
+#ifndef APP_PORT_CONFIG_PATH
+#define APP_PORT_CONFIG_PATH "/data/mypayload.port"
+#endif
+
+/* Lowest port the UI may select. */
+#define APP_PORT_MIN 1024
+
+/* If APP_PORT (or the configured port) is held by another payload, the next
+ * free port is used, up to this many ports in a row. */
+#ifndef APP_PORT_FALLBACK_MAX
+#define APP_PORT_FALLBACK_MAX 20
 #endif
 
 /* Console database (app.db). Only defined for a quick start: the template

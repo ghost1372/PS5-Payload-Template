@@ -25,6 +25,13 @@ typedef void (*server_handler_t)(int client_fd, const server_request_t *request,
  * (for example when the port is already in use). */
 int server_start(int port);
 
+/* Moves the server to another port without a restart. Call it from a request
+ * handler: the new port is bound immediately (returns -1 and changes nothing if
+ * that fails), and server_run() switches to it as soon as the handler has
+ * returned and the response is on its way, closing the old port. Rest Mode
+ * recovery then rebinds on the new port. */
+int server_switch_port(int port);
+
 /* Serves requests forever. If the listening socket is torn down (for example
  * by Rest Mode), it is closed and bound again on the same port as soon as the
  * network is back. Call server_start() first: it records the port. */

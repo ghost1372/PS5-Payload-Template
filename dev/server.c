@@ -139,13 +139,14 @@ void server_local_ip(char *buffer, size_t buffer_size) {
 }
 
 static int listen_port;
+static int staged_fd = -1;    /* listener on the new port, set by server_switch_port() */
+static int staged_port;
 
-int server_start(int port) {
+static int open_listener(int port) {
     struct sockaddr_in addr;
     int opt = 1;
     int fd;
 
-    listen_port = port;
     fd = socket(AF_INET, SOCK_STREAM, 0);
 
     if(fd < 0) {
@@ -167,6 +168,30 @@ int server_start(int port) {
         return -1;
     }
     return fd;
+}
+
+int server_start(int port) {
+    int fd = open_listener(port);
+
+    /* Only a port that was really bound is remembered for Rest Mode recovery. */
+    if(fd >= 0) {
+        listen_port = port;
+    }
+    return fd;
+}
+
+int server_switch_port(int port) {
+    int fd = open_listener(port);
+
+    if(fd < 0) {
+        return -1;
+    }
+    if(staged_fd >= 0) {
+        close(staged_fd);
+    }
+    staged_fd = fd;
+    staged_port = port;
+    return 0;
 }
 
 /* Case-insensitive search for "<APP_CSRF_HEADER>: 1" among the header lines. */
@@ -333,5 +358,14 @@ int server_run(int listen_fd, server_handler_t handler, void *user) {
             handler(client_fd, &request, user);
         }
         close(client_fd);
+
+        /* A handler asked for another port: the response has been sent, so
+         * the old listener can go. */
+        if(staged_fd >= 0) {
+            close(listen_fd);
+            listen_fd = staged_fd;
+            listen_port = staged_port;
+            staged_fd = -1;
+        }
     }
 }
