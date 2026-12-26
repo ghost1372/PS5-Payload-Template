@@ -8,7 +8,7 @@ else
 endif
 
 APP_NAME ?= MyPayload
-PAYLOAD_VERSION ?= v1.2.0
+PAYLOAD_VERSION ?= v1.3.0
 ELF := $(APP_NAME)-$(PAYLOAD_VERSION).elf
 
 # SQLite is optional: drop sqlite3.c / sqlite3.h into sqlite/ to enable it
